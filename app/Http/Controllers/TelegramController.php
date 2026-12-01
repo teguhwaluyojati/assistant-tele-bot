@@ -72,15 +72,25 @@ class TelegramController extends Controller
                 $this->handleNormalMode($user, $update);
             }
 
-            // return response()->json(['ok' => true]);
-        } catch (\Exception $e) {
+            return response()->json(['ok' => true]);
+        } catch (\Throwable $e) {
             Log::error('Webhook Error: ' . $e->getMessage());
             Log::error($e->getTraceAsString());
 
             if (isset($update['message']['chat']['id'])) {
                 $chatId = $update['message']['chat']['id'];
-                Telegram::sendMessage(['chat_id' => $chatId, 'text' => '⚠️ Terjadi kesalahan pada bot. Coba lagi nanti.']);
+
+                try {
+                    Telegram::sendMessage([
+                        'chat_id' => $chatId,
+                        'text' => '⚠️ Terjadi kesalahan pada bot. Coba lagi nanti.'
+                    ]);
+                } catch (\Throwable $sendError) {
+                    Log::error('Failed to notify Telegram user: ' . $sendError->getMessage());
+                }
             }
+
+            return response()->json(['ok' => false], 500);
         }
     }
 
