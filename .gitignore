@@ -9,6 +9,11 @@
 .envbckup
 .env.backup
 .env.production
+# Persistent deployment data and the production environment file.
+/postgres/
+/logs/
+/backups/
+/config/*.env*
 .phpunit.result.cache
 Homestead.json
 Homestead.yaml
@@ -24,3 +29,15 @@ yarn-error.log
 /storage/coverage
 /bootstrap/cache
 /webpack.mix.js
+
+# Ignore all runtime storage while retaining Laravel's tracked scaffold markers.
+/storage/*
+!/storage/app/
+/storage/app/*
+!/storage/app/.gitignore
+!/storage/app/avatars/
+/storage/app/avatars/*
+!/storage/app/avatars/.gitignore
+!/storage/app/public/
+/storage/app/public/*
+!/storage/app/public/.gitignore

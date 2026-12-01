@@ -20,15 +20,15 @@ Runtime outbound dependencies include the Telegram Bot API and Google Translate 
 
 Run these read-only checks on the Dell before choosing paths, addresses, or starting Compose:
 
-    findmnt -T /srv/assistant-tele-bot
-    df -h /srv
+    findmnt -T /home/teguhwaluyojati/projects/assistant-tele-bot
+    df -h /home/teguhwaluyojati/projects
     ip -brief address show
     sudo ss -ltnp '( sport = :8082 )'
     docker network ls
     docker network inspect $(docker network ls -q)
     docker info --format '{{.DockerRootDir}}'
 
-Confirm that /srv/assistant-tele-bot resolves to the NVMe filesystem and is not under /mnt/cloud-storage. Confirm that 192.168.100.35 is assigned to the server and that port 8082 is unused on both 127.0.0.1 and 192.168.100.35. The two Compose mappings use the same port on distinct host IPs and different container ports, so they do not collide with each other. A wildcard listener already using 8082 could still conflict and must be resolved first.
+Confirm that /home/teguhwaluyojati/projects/assistant-tele-bot resolves to the NVMe filesystem and is not under /mnt/cloud-storage. Confirm that 192.168.100.35 is assigned to the server and that port 8082 is unused on both 127.0.0.1 and 192.168.100.35. The two Compose mappings use the same port on distinct host IPs and different container ports, so they do not collide with each other. A wildcard listener already using 8082 could still conflict and must be resolved first.
 Also check the Docker data root reported by docker info. If image layers and Docker logs are not on the NVMe, that remains a storage-location issue; changing the daemon-wide Docker root could disrupt existing services and needs a separate maintenance plan.
 
 The Assistant Tele Bot edge network is fixed at 172.24.0.0/16 and Nginx at 172.24.0.10. Before deployment, inspect existing Docker networks and LAN/VPN routes on the Dell and confirm this range does not overlap any active Docker, LAN, or Tailscale subnet. If it overlaps, stop and choose a new dedicated range before deployment; do not alter the networks of existing services. DATA_DOCKER_SUBNET remains a separate value that must also be chosen after inspection.
@@ -50,7 +50,7 @@ Fill POSTGRES_IMAGE_TAG only after confirming the source major. Keep the initial
 
 ## Host paths and permissions
 
-All persistent paths are on the NVMe under /srv/assistant-tele-bot:
+The checkout and persistent paths are on the NVMe under /home/teguhwaluyojati/projects/assistant-tele-bot:
 
 | Host path | Purpose |
 | --- | --- |
@@ -60,26 +60,16 @@ All persistent paths are on the NVMe under /srv/assistant-tele-bot:
 | config/app.env | Production environment file, mode 0600 |
 | backups/ | Temporary local backup staging only; copy backups off-host |
 
-After confirming the mount location, prepare the directories on the Dell (not in Nextcloud):
+After confirming the mount location, place the reviewed checkout directly at /home/teguhwaluyojati/projects/assistant-tele-bot. Keep the existing Laravel storage/ scaffold and its tracked .gitignore files; do not replace or delete that directory. Prepare only the additional persistent directories on the Dell (not in Nextcloud):
 
-    sudo install -d -m 0700 /srv/assistant-tele-bot/postgres
-    sudo install -d -m 0750 -o 33 -g 33 /srv/assistant-tele-bot/storage
-    sudo install -d -m 0750 -o 33 -g 33 /srv/assistant-tele-bot/storage/app
-sudo install -d -m 0750 -o 33 -g 33 /srv/assistant-tele-bot/storage/app/avatars
-sudo install -d -m 0750 -o 33 -g 33 /srv/assistant-tele-bot/storage/app/public
-    sudo install -d -m 0750 -o 33 -g 33 /srv/assistant-tele-bot/storage/framework
-    sudo install -d -m 0750 -o 33 -g 33 /srv/assistant-tele-bot/storage/framework/cache
-sudo install -d -m 0750 -o 33 -g 33 /srv/assistant-tele-bot/storage/framework/cache/data
-sudo install -d -m 0750 -o 33 -g 33 /srv/assistant-tele-bot/storage/framework/sessions
-sudo install -d -m 0750 -o 33 -g 33 /srv/assistant-tele-bot/storage/framework/views
-sudo install -d -m 0750 -o 33 -g 33 /srv/assistant-tele-bot/storage/logs
-    sudo install -d -m 0750 -o 33 -g 33 /srv/assistant-tele-bot/logs
-    sudo install -d -m 0700 /srv/assistant-tele-bot/config
-    sudo install -d -m 0700 /srv/assistant-tele-bot/backups
+    cd /home/teguhwaluyojati/projects/assistant-tele-bot
+    install -d -m 0700 postgres backups
+    sudo install -d -m 0750 -o 33 -g 33 logs
+    sudo install -d -m 0750 -o 33 -g 33 storage/framework/cache/data storage/framework/sessions storage/framework/views
 
-UID/GID 33 is Debian's www-data used by this PHP image. The Laravel storage and log bind mounts replace the directories from the image, so the host directories must be writable by that account. bootstrap/cache is image-owned by www-data; it is not bind-mounted. The PostgreSQL image entrypoint initializes ownership in its data directory.
+UID/GID 33 is Debian's www-data used by this PHP image. The Laravel storage and log bind mounts replace the directories from the image, so runtime directories must be writable by that account. storage/app/avatars and storage/app/public are retained with their tracked .gitignore files; grant UID/GID 33 write access with the host's shared-group or ACL policy while keeping the checkout owner able to update those tracked files. Do not recursively chown storage/ because it contains source placeholders and persistent uploads. bootstrap/cache is image-owned by www-data; it is not bind-mounted. The PostgreSQL image entrypoint initializes ownership in its data directory. config/ is Laravel source; do not chmod/chown that directory for the environment file.
 
-Copy .env.production.example to /srv/assistant-tele-bot/config/app.env, set mode 0600, and fill it using a secure editor. Never put the production file in the source checkout or Docker build context. Transfer environment values deliberately instead of copying Railway settings wholesale: remove DATABASE_URL and replace any Railway APP_URL, SESSION_DOMAIN, and webhook URL. Preserve the existing Railway APP_KEY; do not generate or rotate it as part of migration.
+Create config/app.env only if it does not already exist: `test ! -e config/app.env && cp .env.production.example config/app.env`. Set the file mode to 0600 and fill it using a secure editor. The config/ directory is part of Laravel's source tree; the app.env file itself is excluded from Git and Docker build context. Transfer environment values deliberately instead of copying Railway settings wholesale: remove DATABASE_URL and replace any Railway APP_URL, SESSION_DOMAIN, and webhook URL. Preserve the existing Railway APP_KEY; do not generate or rotate it as part of migration.
 
 ## Access, proxy headers, cookies, and TLS
 
@@ -111,7 +101,7 @@ Set explicitly for runtime: LOG_CHANNEL=daily, LOG_LEVEL, FILESYSTEM_DISK=local,
 
 Optional integrations: GEMINI_API_KEY, AUTOCATEGORY_LLM_ENABLED, AUTOCATEGORY_LLM_API_KEY, AUTOCATEGORY_LLM_ENDPOINT, AUTOCATEGORY_LLM_MODEL, AUTOCATEGORY_LLM_TIMEOUT_SECONDS, AUTOCATEGORY_LLM_CACHE_TTL_SECONDS, AUTOCATEGORY_LLM_ROLLOUT_PERCENTAGE, AUTOCATEGORY_LLM_MAX_REQUESTS_PER_MINUTE, and AUTOCATEGORY_LLM_MIN_CONFIDENCE. Keep the LLM feature disabled if no provider key is configured. Mail, Redis, S3, Pusher, and other Laravel drivers are not required by the current Compose design.
 
-Use docker compose --env-file /srv/assistant-tele-bot/config/app.env config --quiet for a future Compose interpolation check. Do not run docker compose config without --quiet: the rendered output can contain credentials. The check should fail while the PostgreSQL tag/path, Docker subnets, or required secrets remain blank.
+Run Compose commands from /home/teguhwaluyojati/projects/assistant-tele-bot; its env_file and bind sources are relative to compose.yaml. Use docker compose --env-file ./config/app.env config --quiet for a future Compose interpolation check. Do not display rendered Compose configuration because it can contain credentials. The check should fail while the PostgreSQL tag/path, data subnet, or required secrets remain blank.
 
 ## Backup, restore, and rollback
 
@@ -119,43 +109,43 @@ Use docker compose --env-file /srv/assistant-tele-bot/config/app.env config --qu
 2. Before importing anything, take a second copy of the source dump and storage archive. Keep at least one encrypted copy off the Dell; the local NVMe alone is not a backup. Do not use /mnt/cloud-storage.
 3. Make a custom-format PostgreSQL dump when source access permits. Before any restore, stop application writes and take a fresh target database and storage backup on the Dell. Run this block in Bash from the app checkout; it uses a unique timestamp and refuses to overwrite files:
 
-       cd /srv/assistant-tele-bot/app
+       cd /home/teguhwaluyojati/projects/assistant-tele-bot
        set -euo pipefail
        umask 077
-       if ! docker compose --env-file /srv/assistant-tele-bot/config/app.env ps --status running --services | grep -qx app; then
+       if ! docker compose --env-file ./config/app.env ps --status running --services | grep -qx app; then
            echo 'The app service must be running before this online backup procedure.' >&2
            exit 1
        fi
        restart_app() {
-           docker compose --env-file /srv/assistant-tele-bot/config/app.env start app >/dev/null \
+           docker compose --env-file ./config/app.env start app >/dev/null \
                || echo 'Could not restart app automatically; inspect its service status.' >&2
        }
        trap restart_app EXIT
-       docker compose --env-file /srv/assistant-tele-bot/config/app.env stop app
+       docker compose --env-file ./config/app.env stop app
        backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-       dump_path="/srv/assistant-tele-bot/backups/assistant-tele-bot-${backup_stamp}.dump"
-       storage_path="/srv/assistant-tele-bot/backups/assistant-storage-${backup_stamp}.tar.gz"
+       dump_path="/home/teguhwaluyojati/projects/assistant-tele-bot/backups/assistant-tele-bot-${backup_stamp}.dump"
+       storage_path="/home/teguhwaluyojati/projects/assistant-tele-bot/backups/assistant-storage-${backup_stamp}.tar.gz"
        test ! -e "$dump_path"
        test ! -e "$storage_path"
        set -o noclobber
-       docker compose --env-file /srv/assistant-tele-bot/config/app.env exec -T db sh -lc 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom --no-owner --no-acl' > "$dump_path"
-       tar --numeric-owner -czf - -C /srv/assistant-tele-bot storage logs > "$storage_path"
+       docker compose --env-file ./config/app.env exec -T db sh -lc 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom --no-owner --no-acl' > "$dump_path"
+       sudo tar --numeric-owner -czf - -C /home/teguhwaluyojati/projects/assistant-tele-bot storage logs > "$storage_path"
        printf 'Backup paths:\n%s\n%s\n' "$dump_path" "$storage_path"
        sha256sum "$dump_path" "$storage_path"
-       docker compose --env-file /srv/assistant-tele-bot/config/app.env start app >/dev/null
+       docker compose --env-file ./config/app.env start app >/dev/null
        trap - EXIT
 
 4. Restore only into a fresh, version-matched, empty target database after the source archive and pre-restore Dell backup from step 3 are verified. This block assumes the Railway source is a PostgreSQL custom-format archive. If it is plain SQL or its source major cannot be confirmed, stop and prepare a separate reviewed restore command. Stop application writes first. Run this block in Bash from the app checkout; enter exact archive paths and never select by a broad wildcard:
 
        set -euo pipefail
-       cd /srv/assistant-tele-bot/app
+       cd /home/teguhwaluyojati/projects/assistant-tele-bot
        read -r -p 'Verified Railway dump path: ' source_dump
        read -r -p 'Verified Railway storage archive path: ' source_storage
        test -s "$source_dump"
        test -s "$source_storage"
-       docker compose --env-file /srv/assistant-tele-bot/config/app.env exec -T db pg_restore --list - < "$source_dump" | grep -E '^;[[:space:]]+Dumped (from database|by pg_dump) version:'
-       docker compose --env-file /srv/assistant-tele-bot/config/app.env stop app
-       target_table_count="$(docker compose --env-file /srv/assistant-tele-bot/config/app.env exec -T db sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At' <<'SQL'
+       docker compose --env-file ./config/app.env exec -T db pg_restore --list - < "$source_dump" | grep -E '^;[[:space:]]+Dumped (from database|by pg_dump) version:'
+       docker compose --env-file ./config/app.env stop app
+       target_table_count="$(docker compose --env-file ./config/app.env exec -T db sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At' <<'SQL'
        SELECT count(*)
        FROM pg_tables
        WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
@@ -163,9 +153,9 @@ Use docker compose --env-file /srv/assistant-tele-bot/config/app.env config --qu
     SQL
        )"
        if [ "$target_table_count" != "0" ]; then echo 'Target database is not empty; aborting restore.' >&2; exit 1; fi
-       docker compose --env-file /srv/assistant-tele-bot/config/app.env exec -T db sh -lc 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-acl --exit-on-error' < "$source_dump"
+       docker compose --env-file ./config/app.env exec -T db sh -lc 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-acl --exit-on-error' < "$source_dump"
        restore_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-       restore_dir="/srv/assistant-tele-bot/restore-${restore_stamp}"
+       restore_dir="/home/teguhwaluyojati/projects/assistant-tele-bot/backups/restore-${restore_stamp}"
        test ! -e "$restore_dir"
        sudo install -d -m 0700 "$restore_dir"
        sudo tar --numeric-owner -xzf "$source_storage" -C "$restore_dir"
@@ -182,9 +172,9 @@ These commands are for a later deployment window and were not run during prepara
 
 1. Verify NVMe mount, host IP, port 8082 availability, firewall rules, and non-overlapping Docker subnets.
 2. Confirm Railway PostgreSQL source major and backup artifacts. Select matching POSTGRES_IMAGE_TAG and data mount path.
-3. Create the NVMe directories, set ownership/modes, install the reviewed checkout under /srv/assistant-tele-bot/app, and create the protected config/app.env.
+3. Place the reviewed checkout directly at /home/teguhwaluyojati/projects/assistant-tele-bot, create the postgres/, logs/, and backups/ directories, and create config/app.env without changing permissions on Laravel's config/ source directory.
 4. Fill required environment entries; preserve APP_KEY, set the LAN URL/cookie mode, and confirm Nginx uses 172.24.0.10 and Laravel's TRUSTED_PROXIES matches it.
-5. From /srv/assistant-tele-bot/app, run docker compose --env-file /srv/assistant-tele-bot/config/app.env config --quiet and review the files and diff. Do not display rendered Compose configuration.
+5. From /home/teguhwaluyojati/projects/assistant-tele-bot, run docker compose --env-file ./config/app.env config --quiet and review the files and diff. Do not display rendered Compose configuration.
 6. With a separate go-ahead, build images, start the stack, and check http://192.168.100.35:8082/healthz. Do not migrate until the database restore and data validation plan is approved.
 7. Import the verified database and storage backup, validate application workflows and backups, then decide separately whether to add the assistant hostname to the existing Cloudflare Tunnel.
 8. Before exposing the public HTTPS hostname, switch APP_URL and secure-cookie settings, confirm the Telegram webhook secret with Telegram, and validate host/proxy handling.
