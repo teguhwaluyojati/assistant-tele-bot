@@ -1,3 +1,4 @@
+
 <?php
 
 use Illuminate\Database\Migrations\Migration;
@@ -6,36 +7,23 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
-        // Schema::create('telegram_users', function (Blueprint $table) {
-        //      $table->id(); // ID internal database Anda
-        // $table->bigInteger('user_id')->unique(); // ID unik dari Telegram
-        // $table->string('username')->nullable();
-        // $table->string('first_name')->nullable();
-        // $table->string('last_name')->nullable();
-        // $table->timestamp('last_interaction_at')->nullable();
-        // $table->timestamps(); // created_at dan updated_at
-        if (!Schema::hasColumn('telegram_users', 'state')) {
-            Schema::table('telegram_users', function (Blueprint $table) {
-                $table->string('state')->default('normal')->after('username')->nullable();
-            });
-        }
+        Schema::create('telegram_users', function (Blueprint $table) {
+            $table->id();
+            $table->bigInteger('user_id')->unique();
+            $table->string('username')->nullable();
+            $table->string('state')->default('normal')->nullable();
+            $table->string('first_name')->nullable();
+            $table->string('last_name')->nullable();
+            $table->timestamp('last_interaction_at')->nullable();
+            $table->integer('level')->default(2);
+            $table->timestamps();
+        });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        // Schema::dropIfExists('telegram_users');
-        if (Schema::hasColumn('telegram_users', 'state')) {
-            Schema::table('telegram_users', function (Blueprint $table) {
-                $table->dropColumn('state');
-            });
-        }
+        Schema::dropIfExists('telegram_users');
     }
 };
