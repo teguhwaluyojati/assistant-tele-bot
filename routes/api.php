@@ -65,9 +65,11 @@ Route::middleware('auth:sanctum')->group(function () {
 
 
 
-Route::post('/webhook', [TelegramController::class, 'handle']);
+Route::post('/webhook', [TelegramController::class, 'handle'])
+    ->middleware('telegram.webhook');
 
-Route::get('/daily-expenses', [TelegramController::class, 'broadcastDailyExpenses']);
+Route::get('/daily-expenses', [TelegramController::class, 'broadcastDailyExpenses'])
+    ->middleware('bearer.token:security.daily_expenses_token');
 
 //Login Register Logout
 Route::post('/register/initiate', [RegisterController::class, 'initiateRegister'])

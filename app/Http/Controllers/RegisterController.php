@@ -228,7 +228,7 @@ class RegisterController extends Controller
         $message = strtolower($e->getMessage());
 
         if (str_contains($message, 'unauthorized') || str_contains($message, 'invalid token')) {
-            return 'Telegram bot token is invalid. Check TELEGRAM_BOT_TOKEN on Railway.';
+            return 'Telegram bot token is invalid. Check TELEGRAM_BOT_TOKEN in your server environment.';
         }
 
         if (str_contains($message, 'chat not found')) {
@@ -255,15 +255,15 @@ class RegisterController extends Controller
         $message = strtolower($e->getMessage());
 
         if (str_contains($message, 'personal_access_tokens') && str_contains($message, 'does not exist')) {
-            return 'Migration for personal_access_tokens has not been applied. Run php artisan migrate --force on Railway.';
+            return 'Migration for personal_access_tokens has not been applied. Run php artisan migrate --force on your server.';
         }
 
         if (str_contains($message, 'verification_codes') && str_contains($message, 'does not exist')) {
-            return 'verification_codes table is missing. Run php artisan migrate --force on Railway.';
+            return 'verification_codes table is missing. Run php artisan migrate --force on your server.';
         }
 
         if (str_contains($message, 'telegram_user_id') && (str_contains($message, 'column') || str_contains($message, 'does not exist'))) {
-            return 'users.telegram_user_id column is missing. Run latest migrations on Railway.';
+            return 'users.telegram_user_id column is missing. Run the latest migrations on your server.';
         }
 
         if (str_contains($message, 'duplicate key value violates unique constraint') && str_contains($message, 'users_email_unique')) {
@@ -275,9 +275,9 @@ class RegisterController extends Controller
         }
 
         if (str_contains($message, 'password authentication failed')) {
-            return 'Database credentials are invalid. Check DB_* variables on Railway.';
+            return 'Database credentials are invalid. Check the DB_* variables in your server environment.';
         }
 
-        return 'Check Railway logs for details and ensure database migrations are up to date.';
+        return 'Check your application logs for details and ensure database migrations are up to date.';
     }
 }

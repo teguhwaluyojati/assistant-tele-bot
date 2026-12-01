@@ -3,10 +3,28 @@
 use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use App\Http\Controllers\TelegramController;
 use App\Http\Controllers\UserController;
 use App\Models\PageVisit;
+
+Route::get('/healthz', static function () {
+    try {
+        DB::connection()->select('select 1');
+
+        return response()->json(['status' => 'ok']);
+    } catch (\Throwable) {
+        return response()->json(['status' => 'unavailable'], 503);
+    }
+})->withoutMiddleware([
+    \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+    \Illuminate\Cookie\Middleware\EncryptCookies::class,
+    \Illuminate\Session\Middleware\StartSession::class,
+    \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+    \App\Http\Middleware\VerifyCsrfToken::class,
+    \Illuminate\Routing\Middleware\SubstituteBindings::class,
+]);
 
 
 /*
@@ -30,28 +48,7 @@ Route::get('/', function (Request $request) {
     }
 
     try {
-        $resolveClientIp = static function (Request $request): string {
-            $candidates = [];
-
-            $forwardedFor = (string) $request->header('x-forwarded-for', '');
-            if ($forwardedFor !== '') {
-                $candidates = array_merge($candidates, array_map('trim', explode(',', $forwardedFor)));
-            }
-
-            $candidates[] = (string) $request->header('cf-connecting-ip', '');
-            $candidates[] = (string) $request->header('x-real-ip', '');
-            $candidates[] = (string) $request->ip();
-
-            foreach ($candidates as $ip) {
-                if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP)) {
-                    return $ip;
-                }
-            }
-
-            return '0.0.0.0';
-        };
-
-        $ipAddress = $resolveClientIp($request);
+        $ipAddress = $request->ip() ?: '0.0.0.0';
         $userAgent = mb_substr((string) $request->userAgent(), 0, 1000);
         $userAgentHash = $userAgent !== '' ? hash('sha256', $userAgent) : null;
         $windowStart = now()->subMinutes(30);
