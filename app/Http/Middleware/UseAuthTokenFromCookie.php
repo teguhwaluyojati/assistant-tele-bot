@@ -14,7 +14,8 @@ class UseAuthTokenFromCookie
     public function handle(Request $request, Closure $next): Response
     {
         if (!$request->bearerToken()) {
-            $token = $request->cookie('auth_token');
+            // $token = $request->cookie('auth_token');
+            $token = rawurldecode($request->cookie('auth_token', ''));
 
             if (!empty($token)) {
                 $request->headers->set('Authorization', 'Bearer ' . $token);
