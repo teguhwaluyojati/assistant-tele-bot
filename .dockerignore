@@ -16,12 +16,6 @@ docs
 /config/*.env*
 # Exclude storage runtime data while retaining tracked Laravel scaffold markers.
 storage/**
-!storage/app/
-!storage/app/.gitignore
-!storage/app/avatars/
-!storage/app/avatars/.gitignore
-!storage/app/public/
-!storage/app/public/.gitignore
 public/storage
 bootstrap/cache/*.php
 backups/
