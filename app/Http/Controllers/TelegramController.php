@@ -466,11 +466,19 @@ class TelegramController extends Controller
                 'latitude' => -6.2,
                 'longitude' => 106.8,
                 'current_weather' => true,
+                'timezone' => 'Asia/Jakarta',
             ]);
 
             if ($response->successful()) {
                 $weather = $response->json()['current_weather'];
-                $time = date('d M Y, H:i', strtotime($weather['time']));
+                
+                if (!$weather) {
+                    throw new \Exception('Data cuaca tidak tersedia.');
+                }
+
+                $time = \Carbon\Carbon::parse($weather['time'])
+                ->setTimezone('Asia/Jakarta')
+                ->format('d M Y, H:i');
 
                 $msg = "🌤 Cuaca saat ini di Jakarta:\n\n";
                 $msg .= "Suhu: {$weather['temperature']}°C\n";
